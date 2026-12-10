@@ -29,7 +29,7 @@ async def lifespan(_app):
     logger.info("TaskFlow stopped")
 
 
-app = FastAPI(title="TaskFlow API", version="1.1.1", lifespan=lifespan)
+app = FastAPI(title="TaskFlow API", version="1.1.2", lifespan=lifespan)
 
 
 @app.middleware("http")
