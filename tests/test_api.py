@@ -110,3 +110,21 @@ def test_patch_validation(client):
     for payload in ({"title": None}, {"status": "bad"}, {"id": 123}, {"title": ""}):
         assert client.patch(url, json=payload).status_code == 422
     assert client.patch(url, json={"label_id": None}).status_code == 200
+
+
+@pytest.mark.parametrize("record_id", [0, -1])
+def test_invalid_path_id(client, record_id):
+    path = f"/v1/projects/{record_id}"
+    assert client.get(path).status_code == 422
+    assert client.patch(path, json={"name": "Updated"}).status_code == 422
+    assert client.delete(path).status_code == 422
+
+
+@pytest.mark.parametrize("path", [
+    "/v1/tasks?project_id=0",
+    "/v1/tasks?project_id=-1",
+    "/v1/comments?task_id=0",
+    "/v1/comments?task_id=-1",
+])
+def test_invalid_filter_id(client, path):
+    assert client.get(path).status_code == 422
