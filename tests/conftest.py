@@ -9,12 +9,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete
 from sqlalchemy.engine import make_url
 
-# CI provides a dedicated PostgreSQL database; local fallback is temporary SQLite.
+# CI provides a dedicated PostgreSQL database; local fallback is a new SQLite file.
 _temp = tempfile.TemporaryDirectory()
-os.environ.setdefault("DATABASE_URL", f"sqlite:///{Path(_temp.name) / 'test.db'}")
-
-if make_url(os.environ["DATABASE_URL"]).get_backend_name() != "sqlite" and make_url(os.environ["DATABASE_URL"]).database != "taskflow_test":
-    raise RuntimeError("Tests require a dedicated taskflow_test database")
+_configured_url = os.environ.get("DATABASE_URL")
+if _configured_url is None:
+    os.environ["DATABASE_URL"] = f"sqlite:///{Path(_temp.name) / 'test.db'}"
+else:
+    url = make_url(_configured_url)
+    if url.get_backend_name() != "postgresql" or url.database != "taskflow_test":
+        raise RuntimeError("Tests require a dedicated PostgreSQL taskflow_test database or unset DATABASE_URL")
 
 from app.database import engine, Base  # noqa: E402
 from app.main import app  # noqa: E402
