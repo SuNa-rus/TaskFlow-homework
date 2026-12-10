@@ -60,3 +60,31 @@ def test_invalid_level(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "INVALID")
     with pytest.raises(ValueError):
         configure_logging()
+
+
+@pytest.mark.parametrize("value,expected", [(" debug ", logging.DEBUG), ("wArNiNg", logging.WARNING)])
+def test_normalized_level(monkeypatch, value, expected):
+    monkeypatch.setenv("LOG_LEVEL", value)
+    logger = logging.getLogger("taskflow")
+    previous = logger.level
+    try:
+        assert configure_logging().level == expected
+    finally:
+        logger.setLevel(previous)
+
+
+def test_default_level(monkeypatch):
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    logger = logging.getLogger("taskflow")
+    previous = logger.level
+    try:
+        assert configure_logging().level == logging.INFO
+    finally:
+        logger.setLevel(previous)
+
+
+def test_invalid_level_not_echoed(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "unexpected-value")
+    with pytest.raises(ValueError, match="Invalid LOG_LEVEL") as error:
+        configure_logging()
+    assert "unexpected-value" not in str(error.value).lower()

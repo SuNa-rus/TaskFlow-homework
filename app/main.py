@@ -1,8 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
 from time import perf_counter
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -28,7 +29,7 @@ async def lifespan(_app):
     logger.info("TaskFlow stopped")
 
 
-app = FastAPI(title="TaskFlow API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="TaskFlow API", version="1.1.1", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -86,7 +87,7 @@ def register(resource, model, create, read):
     def list_rows(db: Session = Depends(get_db)):
         return db.scalars(select(model).order_by(model.id)).all()
 
-    def list_tasks(project_id: int | None = None, status: schemas.Status | None = None,
+    def list_tasks(project_id: Annotated[int | None, Query(gt=0)] = None, status: schemas.Status | None = None,
                    db: Session = Depends(get_db)):
         query = select(model).order_by(model.id)
         if project_id is not None:
@@ -95,7 +96,7 @@ def register(resource, model, create, read):
             query = query.where(model.status == status)
         return db.scalars(query).all()
 
-    def list_comments(task_id: int | None = None, db: Session = Depends(get_db)):
+    def list_comments(task_id: Annotated[int | None, Query(gt=0)] = None, db: Session = Depends(get_db)):
         query = select(model).order_by(model.id)
         if task_id is not None:
             query = query.where(model.task_id == task_id)
@@ -105,7 +106,7 @@ def register(resource, model, create, read):
                          methods=["GET"], response_model=list[read])
 
     @router.get("/{record_id}", response_model=read)
-    def get_row(record_id: int, db: Session = Depends(get_db)):
+    def get_row(record_id: Annotated[int, Path(gt=0)], db: Session = Depends(get_db)):
         return get_or_404(db, record_id)
 
     @router.post("", response_model=read, status_code=201)
@@ -118,7 +119,7 @@ def register(resource, model, create, read):
         return row
 
     @router.patch("/{record_id}", response_model=read)
-    def update_row(record_id: int, payload: patch, db: Session = Depends(get_db)):
+    def update_row(record_id: Annotated[int, Path(gt=0)], payload: patch, db: Session = Depends(get_db)):
         row = get_or_404(db, record_id)
         for name, value in payload.model_dump(exclude_unset=True).items():
             setattr(row, name, value)
@@ -128,7 +129,7 @@ def register(resource, model, create, read):
         return row
 
     @router.delete("/{record_id}", status_code=204, response_class=Response)
-    def delete_row(record_id: int, db: Session = Depends(get_db)):
+    def delete_row(record_id: Annotated[int, Path(gt=0)], db: Session = Depends(get_db)):
         db.delete(get_or_404(db, record_id))
         commit(db)
         logger.info("Deleted resource=%s id=%s", resource, record_id)
